@@ -5,14 +5,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { UserRole } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import bcrypt from 'bcrypt';
 import { buildWeeklyAvailability } from '../common/helper/build-weekly-availabilty';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessSignupDto } from './dto/business-signup.dto';
 import { CustomerSignupDto } from './dto/customer-signup.dto';
-import { CustomerLoginDto } from './dto/customer-login.dto';
-import { BusinessLoginDto } from './dto/business-login.dto';
+import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
@@ -32,24 +32,29 @@ export class AuthService {
     try {
       const hashedPassword = await bcrypt.hash(password, this.saltRounds);
 
-      const customer = await this.prisma.customers.create({
+      const user = await this.prisma.users.create({
         data: {
-          firstName,
-          lastName,
           email: lowerEmail,
-          password: hashedPassword,
+          passwordHash: hashedPassword,
+          role: UserRole.CUSTOMER,
+          customer: { create: { firstName, lastName } },
         },
         select: {
           id: true,
-          firstName: true,
-          lastName: true,
           email: true,
+          role: true,
           createdAt: true,
-          updatedAt: true,
+          customer: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
         },
       });
 
-      return { customer, message: 'Customer created successfully' };
+      return { user, message: 'Customer created successfully' };
     } catch (error) {
       if (
         error instanceof PrismaClientKnownRequestError &&
@@ -85,38 +90,52 @@ export class AuthService {
       const hashedPassword = await bcrypt.hash(password, this.saltRounds);
 
       const result = await this.prisma.$transaction(async (tx) => {
-        const business = await tx.businesses.create({
+        const user = await tx.users.create({
           data: {
-            ownerFirstName,
-            ownerLastName,
             email: lowerEmail,
-            password: hashedPassword,
-            businessName,
-            businessCategory,
-            address,
-            description,
+            passwordHash: hashedPassword,
+            role: UserRole.BUSINESS,
+            business: {
+              create: {
+                ownerFirstName,
+                ownerLastName,
+                businessName,
+                businessCategory,
+                address,
+                description,
+              },
+            },
           },
           select: {
             id: true,
-            ownerFirstName: true,
-            ownerLastName: true,
             email: true,
-            businessName: true,
-            businessCategory: true,
-            address: true,
-            description: true,
-            rating: true,
-            reviewCount: true,
+            role: true,
             createdAt: true,
-            updatedAt: true,
+            business: {
+              select: {
+                id: true,
+                ownerFirstName: true,
+                ownerLastName: true,
+                businessName: true,
+                businessCategory: true,
+                address: true,
+                description: true,
+                rating: true,
+                reviewCount: true,
+              },
+            },
           },
         });
 
         await tx.availabilities.createMany({
-          data: buildWeeklyAvailability(business.id, openingTime, closingTime),
+          data: buildWeeklyAvailability(
+            user.business!.id,
+            openingTime,
+            closingTime,
+          ),
         });
 
-        return { business, message: 'Business created successfully' };
+        return { user, message: 'Business created successfully' };
       });
 
       return result;
@@ -131,42 +150,20 @@ export class AuthService {
     }
   }
 
-  async loginCustomer(customerLoginDto: CustomerLoginDto) {
-    const { email, password } = customerLoginDto;
+  async login(loginDto: LoginDto) {
+    const { email, password } = loginDto;
     const lowerEmail = email.trim().toLowerCase();
 
-    const customer = await this.prisma.customers.findUnique({
+    const user = await this.prisma.users.findUnique({
       where: { email: lowerEmail },
-      select: { password: true },
+      select: { passwordHash: true },
     });
 
-    if (!customer) {
+    if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const isMatch = await bcrypt.compare(password, customer.password);
-
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    return { message: 'Credentials verified successfully' };
-  }
-
-  async loginBusiness(businessLoginDto: BusinessLoginDto) {
-    const { email, password } = businessLoginDto;
-    const lowerEmail = email.trim().toLowerCase();
-
-    const business = await this.prisma.businesses.findUnique({
-      where: { email: lowerEmail },
-      select: { password: true },
-    });
-
-    if (!business) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const isMatch = await bcrypt.compare(password, business.password);
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
       throw new UnauthorizedException('Invalid email or password');

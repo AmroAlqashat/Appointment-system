@@ -12,12 +12,23 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Users {
+  id           String      @id @default(uuid())
+  email        String      @unique @db.VarChar(250)
+  passwordHash String      @db.VarChar(250)
+  role         UserRole
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  customer     Customers?
+  business     Businesses?
+}
+
 model Customers {
   id           String         @id @default(uuid())
+  userId       String         @unique
+  user         Users          @relation(fields: [userId], references: [id])
   firstName    String         @db.VarChar(250)
   lastName     String         @db.VarChar(250)
-  email        String         @unique @db.VarChar(250)
-  password     String         @db.VarChar(250)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   appointments Appointments[]
@@ -25,10 +36,10 @@ model Customers {
 
 model Businesses {
   id               String           @id @default(uuid())
+  userId           String           @unique
+  user             Users            @relation(fields: [userId], references: [id])
   ownerFirstName   String
   ownerLastName    String
-  email            String           @unique @db.VarChar(250)
-  password         String           @db.VarChar(250)
   businessName     String
   businessCategory BusinessCategory
   description      String
@@ -65,6 +76,11 @@ model Availabilities {
   endTime    String
 
   @@unique([businessId, dayOfWeek])
+}
+
+enum UserRole {
+  CUSTOMER
+  BUSINESS
 }
 
 enum BusinessCategory {
