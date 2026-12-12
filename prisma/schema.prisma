@@ -13,14 +13,16 @@ datasource db {
 }
 
 model Users {
-  id           String      @id @default(uuid())
-  email        String      @unique @db.VarChar(250)
-  passwordHash String      @db.VarChar(250)
-  role         UserRole
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  customer     Customers?
-  business     Businesses?
+  id                    String      @id @default(uuid())
+  email                 String      @unique @db.VarChar(250)
+  passwordHash          String      @db.VarChar(250)
+  refreshTokenHash      String?     @unique
+  refreshTokenExpiresAt DateTime?
+  role                  UserRole
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  customer              Customers?
+  business              Businesses?
 }
 
 model Customers {

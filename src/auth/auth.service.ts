@@ -5,9 +5,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'crypto';
 import { buildWeeklyAvailability } from '../common/helper/build-weekly-availabilty';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessSignupDto } from './dto/business-signup.dto';
@@ -21,6 +23,7 @@ export class AuthService {
   constructor(
     private configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
   ) {
     this.saltRounds = this.configService.get<number>('SALT_ROUNDS')!; // Used ! because we impelemented Joi in app.module
   }
@@ -156,7 +159,7 @@ export class AuthService {
 
     const user = await this.prisma.users.findUnique({
       where: { email: lowerEmail },
-      select: { passwordHash: true },
+      select: { id: true, passwordHash: true },
     });
 
     if (!user) {
@@ -169,6 +172,74 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    return { message: 'Credentials verified successfully' };
+    return this.issueTokens(user.id);
+  }
+
+  async refresh(refreshToken: string | undefined) {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is missing');
+    }
+
+    const user = await this.prisma.users.findUnique({
+      where: { refreshTokenHash: this.hashToken(refreshToken) },
+      select: { id: true, refreshTokenExpiresAt: true },
+    });
+
+    if (
+      !user ||
+      !user.refreshTokenExpiresAt ||
+      user.refreshTokenExpiresAt < new Date()
+    ) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    return this.issueTokens(user.id);
+  }
+
+  async logout(refreshToken: string | undefined) {
+    if (!refreshToken) return;
+
+    await this.prisma.users.updateMany({
+      where: { refreshTokenHash: this.hashToken(refreshToken) },
+      data: { refreshTokenHash: null, refreshTokenExpiresAt: null },
+    });
+  }
+
+  private async issueTokens(userId: string) {
+    const accessToken = await this.jwtService.signAsync({ sub: userId });
+    const accessTokenExpiresAt = new Date(
+      Date.now() +
+        this.configService.get<number>('JWT_ACCESS_EXPIRES_MINUTES')! *
+          60 *
+          1000,
+    );
+
+    const refreshToken = randomBytes(32).toString('hex');
+    const refreshTokenHash = this.hashToken(refreshToken);
+    const refreshTokenExpiresAt = new Date(
+      Date.now() +
+        this.configService.get<number>('REFRESH_TOKEN_EXPIRES_DAYS')! *
+          24 *
+          60 *
+          60 *
+          1000,
+    );
+
+    // Overwriting the hash invalidates the previous refresh token.
+    await this.prisma.users.update({
+      where: { id: userId },
+      data: { refreshTokenHash, refreshTokenExpiresAt },
+    });
+
+    return {
+      accessToken,
+      accessTokenExpiresAt,
+      refreshToken,
+      refreshTokenExpiresAt,
+    };
+  }
+
+  private hashToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
   }
 }
