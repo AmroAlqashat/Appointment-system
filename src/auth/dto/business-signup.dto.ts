@@ -1,84 +1,80 @@
-import { IsEmail, IsString, IsStrongPassword, MaxLength, MinLength, IsEnum, Matches } from 'class-validator';
-import { registerDecorator, ValidationOptions, ValidationArguments } from 'class-validator'
-import { BusinessCategory } from '@prisma/client'
+import { Transform } from 'class-transformer';
+import {
+  IsEmail,
+  IsEnum,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { BusinessCategory } from '@prisma/client';
+import { PasswordDto } from '../../common/dto/password.dto';
 
-function IsConfirmPassword(property: string, validationOptions: ValidationOptions) {
-  return function(object: Object, propertyName: string) {
-    registerDecorator({
-      name: 'IsConfirmPassword',
-      target: object.constructor,
-      propertyName: propertyName,
-      constraints: [property],
-      options: validationOptions,
-      validator: {
-        validate(value: any, args: ValidationArguments) {
-          const [relatedPropertyName] = args.constraints;
-
-          const relatedValue = (args.object as any)[relatedPropertyName];
-
-          return value === relatedValue;
-        },
-
-        defaultMessage(args: ValidationArguments) {
-          const [relatedPropertyName] = args.constraints;
-          return `${args.property} must match ${relatedPropertyName}`
-        }
-      }
-    })
-  }
-}
-
-export class BusinessSignupDto {
-  @IsString()
-  @MaxLength(200)
-  @MinLength(2)
+export class BusinessSignupDto extends PasswordDto {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Owner first name must be a valid string.' })
+  @MaxLength(200, { message: 'Owner first name cannot exceed 200 characters.' })
+  @MinLength(2, {
+    message: 'Owner first name must be at least 2 characters long.',
+  })
   ownerFirstName!: string;
 
-  @IsString()
-  @MaxLength(200)
-  @MinLength(2)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Owner last name must be a valid string.' })
+  @MaxLength(200, { message: 'Owner last name cannot exceed 200 characters.' })
+  @MinLength(2, {
+    message: 'Owner last name must be at least 2 characters long.',
+  })
   ownerLastName!: string;
 
-  @IsEmail()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsEmail({}, { message: 'Email must be a valid email address.' })
   email!: string;
 
-  @IsStrongPassword(
-    { minLength: 8, minUppercase: 1, minNumbers: 1, minSymbols: 1 },
-    { message: "Password must be at least 8 characters and 1 uppercase, a 1 numbers, and 1 symbol." }
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
   )
-  password!: string;
-
-  @IsConfirmPassword('password', {
-    message: 'Passwords do not match',
+  @IsString({ message: 'Business name must be a valid string.' })
+  @MaxLength(200, { message: 'Business name cannot exceed 200 characters.' })
+  @MinLength(2, {
+    message: 'Business name must be at least 2 characters long.',
   })
-  confirmPassword!: string;
-
-  @IsString()
-  @MaxLength(200)
-  @MinLength(2)
   businessName!: string;
 
-  @IsEnum(BusinessCategory)
+  @IsEnum(BusinessCategory, { message: 'Business category is not valid.' })
   businessCategory!: BusinessCategory;
 
-  @IsString()
-  @MaxLength(200)
-  @MinLength(5)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Address must be a valid string.' })
+  @MaxLength(200, { message: 'Address cannot exceed 200 characters.' })
+  @MinLength(5, { message: 'Address must be at least 5 characters long.' })
   address!: string;
 
-  @IsString()
-  @MaxLength(200)
-  @MinLength(10)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString({ message: 'Description must be a valid string.' })
+  @MaxLength(200, { message: 'Description cannot exceed 200 characters.' })
+  @MinLength(10, {
+    message: 'Description must be at least 10 characters long.',
+  })
   description!: string;
 
   @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, {
-    message: 'Opening time must be in HH:mm format'
+    message: 'Opening time must be in HH:mm format.',
   })
   openingTime!: string;
 
-
   @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, {
-    message: 'Closing time must be in HH:mm format'
+    message: 'Closing time must be in HH:mm format.',
   })
   closingTime!: string;
 }

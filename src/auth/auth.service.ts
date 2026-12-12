@@ -32,7 +32,7 @@ export class AuthService {
     try {
       const hashedPassword = await bcrypt.hash(password, this.saltRounds);
 
-      const customer = await this.prisma.customer.create({
+      const customer = await this.prisma.customers.create({
         data: {
           firstName,
           lastName,
@@ -85,7 +85,7 @@ export class AuthService {
       const hashedPassword = await bcrypt.hash(password, this.saltRounds);
 
       const result = await this.prisma.$transaction(async (tx) => {
-        const business = await tx.business.create({
+        const business = await tx.businesses.create({
           data: {
             ownerFirstName,
             ownerLastName,
@@ -112,7 +112,7 @@ export class AuthService {
           },
         });
 
-        await tx.availability.createMany({
+        await tx.availabilities.createMany({
           data: buildWeeklyAvailability(business.id, openingTime, closingTime),
         });
 
@@ -135,7 +135,7 @@ export class AuthService {
     const { email, password } = customerLoginDto;
     const lowerEmail = email.trim().toLowerCase();
 
-    const customer = await this.prisma.customer.findUnique({
+    const customer = await this.prisma.customers.findUnique({
       where: { email: lowerEmail },
       select: { password: true },
     });
@@ -157,7 +157,7 @@ export class AuthService {
     const { email, password } = businessLoginDto;
     const lowerEmail = email.trim().toLowerCase();
 
-    const business = await this.prisma.business.findUnique({
+    const business = await this.prisma.businesses.findUnique({
       where: { email: lowerEmail },
       select: { password: true },
     });
