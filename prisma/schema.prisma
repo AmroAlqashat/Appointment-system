@@ -52,21 +52,42 @@ model Businesses {
   updatedAt        DateTime         @updatedAt
   appointments     Appointments[]
   availability     Availabilities[]
+  services         Services[]
 }
 
 model Appointments {
-  id              String            @id @default(uuid())
-  customerId      String
-  customer        Customers         @relation(fields: [customerId], references: [id])
+  id         String            @id @default(uuid())
+  customerId String
+  customer   Customers         @relation(fields: [customerId], references: [id])
+  businessId String
+  business   Businesses        @relation(fields: [businessId], references: [id])
+  serviceId  String
+  service    Services          @relation(fields: [serviceId], references: [id])
+  price      Decimal           @db.Decimal(10, 2)
+  startsAt   DateTime
+  endsAt     DateTime
+  status     AppointmentStatus @default(PENDING)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@index([businessId, startsAt])
+  @@index([customerId, startsAt])
+}
+
+model Services {
+  id              String         @id @default(uuid())
   businessId      String
-  business        Businesses        @relation(fields: [businessId], references: [id])
-  serviceName     String
-  appointmentDate DateTime          @db.Date
-  startTime       String
-  endTime         String
-  status          AppointmentStatus @default(PENDING)
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  business        Businesses     @relation(fields: [businessId], references: [id])
+  name            String         @db.VarChar(200)
+  description     String?        @db.VarChar(500)
+  durationMinutes Int
+  price           Decimal        @db.Decimal(10, 2)
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  appointments    Appointments[]
+
+  @@unique([businessId, name])
 }
 
 model Availabilities {
