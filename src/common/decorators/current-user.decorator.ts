@@ -9,7 +9,8 @@ export const CurrentUser = createParamDecorator(
     const request = ctx.switchToHttp().getRequest<{ user?: { id: string } }>();
 
     // Only JwtAuthGuard sets request.user.
-    if (!request.user?.id) throw new UnauthorizedException('Please log in first');
+    if (!request.user?.id)
+      throw new UnauthorizedException('Please log in first');
     return request.user;
   },
 );

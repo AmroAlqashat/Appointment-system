@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 
 @ValidatorConstraint({ name: 'passwordsMatch', async: false })
-class PasswordsMatch implements ValidatorConstraintInterface {
+export class PasswordsMatch implements ValidatorConstraintInterface {
   validate(confirmPassword: unknown, args: ValidationArguments): boolean {
     const dto = args.object as PasswordDto;
 

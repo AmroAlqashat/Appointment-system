@@ -31,6 +31,7 @@ model Customers {
   user         Users          @relation(fields: [userId], references: [id])
   firstName    String         @db.VarChar(250)
   lastName     String         @db.VarChar(250)
+  phone        String         @unique @db.VarChar(20)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   appointments Appointments[]
@@ -117,6 +118,5 @@ enum BusinessCategory {
 enum AppointmentStatus {
   PENDING
   CONFIRMED
-  CANCELLED
   COMPLETED
 }

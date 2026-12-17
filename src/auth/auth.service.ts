@@ -29,7 +29,7 @@ export class AuthService {
   }
 
   async createCustomer(customerSignupDto: CustomerSignupDto) {
-    const { firstName, lastName, email, password } = customerSignupDto;
+    const { firstName, lastName, email, phone, password } = customerSignupDto;
     const lowerEmail = email.trim().toLowerCase();
 
     try {
@@ -40,7 +40,7 @@ export class AuthService {
           email: lowerEmail,
           passwordHash: hashedPassword,
           role: UserRole.CUSTOMER,
-          customer: { create: { firstName, lastName } },
+          customer: { create: { firstName, lastName, phone } },
         },
         select: {
           id: true,
@@ -52,6 +52,7 @@ export class AuthService {
               id: true,
               firstName: true,
               lastName: true,
+              phone: true,
             },
           },
         },
@@ -63,7 +64,12 @@ export class AuthService {
         error instanceof PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('Email already in use');
+        const target = error.meta?.target as string[] | undefined;
+        throw new ConflictException(
+          target?.includes('phone')
+            ? 'Phone number already in use'
+            : 'Email already in use',
+        );
       }
       throw error;
     }
