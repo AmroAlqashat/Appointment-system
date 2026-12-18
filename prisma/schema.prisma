@@ -47,8 +47,8 @@ model Businesses {
   businessCategory BusinessCategory
   description      String
   address          String
-  rating           Decimal          @default(0) @db.Decimal(2, 1)
-  reviewCount      Int              @default(0)
+  phone            String           @db.VarChar(20)
+  secondaryPhone   String?          @db.VarChar(20)
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   appointments     Appointments[]

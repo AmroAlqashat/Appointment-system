@@ -2,6 +2,8 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
+  IsOptional,
+  IsPhoneNumber,
   IsString,
   Matches,
   MaxLength,
@@ -36,6 +38,24 @@ export class BusinessSignupDto extends PasswordDto {
   )
   @IsEmail({}, { message: 'Email must be a valid email address.' })
   email!: string;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsPhoneNumber(undefined, {
+    message: 'Phone must be in international format, e.g. +962791234567.',
+  })
+  phone!: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsPhoneNumber(undefined, {
+    message:
+      'Secondary phone must be in international format, e.g. +962791234567.',
+  })
+  secondaryPhone?: string;
 
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,

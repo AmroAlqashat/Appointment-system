@@ -2,7 +2,6 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsNotEmpty,
-  IsOptional,
   IsPhoneNumber,
   IsString,
   IsStrongPassword,
@@ -13,8 +12,9 @@ import {
 } from 'class-validator';
 import { PasswordsMatch } from '../../common/dto/password.dto';
 
+// ValidateIf instead of IsOptional so null is rejected (422) instead of reaching Prisma (500).
 export class UpdateCustomerDto {
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
@@ -23,7 +23,7 @@ export class UpdateCustomerDto {
   @MinLength(2, { message: 'First name must be at least 2 characters long.' })
   firstName?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
@@ -32,7 +32,7 @@ export class UpdateCustomerDto {
   @MinLength(2, { message: 'Last name must be at least 2 characters long.' })
   lastName?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
@@ -41,14 +41,14 @@ export class UpdateCustomerDto {
   })
   phone?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
   @IsEmail({}, { message: 'Email must be a valid email address.' })
   email?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsStrongPassword(
     { minLength: 8, minUppercase: 1, minNumbers: 1, minSymbols: 1 },
     {
