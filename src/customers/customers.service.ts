@@ -10,7 +10,7 @@ import { AppointmentStatus } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
-import { FilterAppointmentsDto } from './dto/filter-appointments.dto';
+import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 
 @Injectable()

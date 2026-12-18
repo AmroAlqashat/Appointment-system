@@ -6,10 +6,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AppointmentStatus } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import bcrypt from 'bcrypt';
+import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { UpdateAvailabilityDto } from './dto/update-availability.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 
@@ -161,6 +164,109 @@ export class BusinessesService {
     } catch (error) {
       this.handleServiceNameConflict(error);
     }
+  }
+
+  async getAvailability(actorId: string) {
+    const businessId = await this.getOwnBusinessId(actorId);
+
+    return this.prisma.availabilities.findMany({
+      where: { businessId },
+      select: { dayOfWeek: true, startTime: true, endTime: true },
+      orderBy: { dayOfWeek: 'asc' },
+    });
+  }
+
+  async updateAvailability(actorId: string, dto: UpdateAvailabilityDto) {
+    const businessId = await this.getOwnBusinessId(actorId);
+
+    await this.prisma.$transaction([
+      this.prisma.availabilities.deleteMany({ where: { businessId } }),
+      this.prisma.availabilities.createMany({
+        data: dto.days.map((day) => ({ ...day, businessId })),
+      }),
+    ]);
+
+    return this.getAvailability(actorId);
+  }
+
+  async getAppointments(actorId: string, filterDto: FilterAppointmentsDto) {
+    const businessId = await this.getOwnBusinessId(actorId);
+
+    const isPast = filterDto.tab === 'past';
+
+    return this.prisma.appointments.findMany({
+      where: {
+        businessId,
+        status: isPast
+          ? AppointmentStatus.COMPLETED
+          : { in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED] },
+      },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+        price: true,
+        status: true,
+        service: { select: { id: true, name: true, durationMinutes: true } },
+        customer: {
+          select: { id: true, firstName: true, lastName: true, phone: true },
+        },
+      },
+      orderBy: { startsAt: isPast ? 'desc' : 'asc' },
+    });
+  }
+
+  async confirmAppointment(actorId: string, appointmentId: string) {
+    const appointment = await this.findOwnAppointment(actorId, appointmentId);
+    if (appointment.status !== AppointmentStatus.PENDING) {
+      throw new ConflictException('Only pending appointments can be confirmed');
+    }
+
+    return this.prisma.appointments.update({
+      where: { id: appointmentId },
+      data: { status: AppointmentStatus.CONFIRMED },
+      select: { id: true, status: true },
+    });
+  }
+
+  async completeAppointment(actorId: string, appointmentId: string) {
+    const appointment = await this.findOwnAppointment(actorId, appointmentId);
+    if (appointment.status !== AppointmentStatus.CONFIRMED) {
+      throw new ConflictException(
+        'Only confirmed appointments can be completed',
+      );
+    }
+    if (appointment.startsAt > new Date()) {
+      throw new ConflictException(
+        'Appointments can only be completed after they start',
+      );
+    }
+
+    return this.prisma.appointments.update({
+      where: { id: appointmentId },
+      data: { status: AppointmentStatus.COMPLETED },
+      select: { id: true, status: true },
+    });
+  }
+
+  async rejectAppointment(actorId: string, appointmentId: string) {
+    const appointment = await this.findOwnAppointment(actorId, appointmentId);
+    if (appointment.status !== AppointmentStatus.PENDING) {
+      throw new ConflictException('Only pending appointments can be rejected');
+    }
+
+    await this.prisma.appointments.delete({ where: { id: appointmentId } });
+  }
+
+  private async findOwnAppointment(actorId: string, appointmentId: string) {
+    const businessId = await this.getOwnBusinessId(actorId);
+
+    const appointment = await this.prisma.appointments.findFirst({
+      where: { id: appointmentId, businessId },
+      select: { status: true, startsAt: true },
+    });
+    if (!appointment) throw new NotFoundException('Appointment not found');
+    return appointment;
   }
 
   private async getOwnBusinessId(actorId: string) {

@@ -13,7 +13,7 @@ import { UserRole } from '@prisma/client';
 import { RequiredRoles } from '../auth/decorators/required-roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { CustomersService } from './customers.service';
-import { FilterAppointmentsDto } from './dto/filter-appointments.dto';
+import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 
 @RequiredRoles(UserRole.CUSTOMER)
