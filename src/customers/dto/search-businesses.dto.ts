@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { trim } from '../../common/helper/trim';
 import { BusinessCategory } from '@prisma/client';
 import {
   IsEnum,
@@ -11,9 +12,7 @@ import {
 
 export class SearchBusinessesDto {
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trim)
   @IsString({ message: 'Search must be a valid string.' })
   @MaxLength(100, { message: 'Search cannot exceed 100 characters.' })
   search?: string;

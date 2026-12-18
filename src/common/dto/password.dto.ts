@@ -1,4 +1,5 @@
 import {
+  IsNotEmpty,
   IsString,
   IsStrongPassword,
   MaxLength,
@@ -28,9 +29,11 @@ export class PasswordDto {
     },
   )
   @MaxLength(128, { message: 'Password cannot exceed 128 characters.' })
+  @IsNotEmpty({ message: 'Password is required.' })
   password!: string;
 
   @IsString({ message: 'Confirm password must be a valid string.' })
   @Validate(PasswordsMatch, { message: 'Passwords do not match.' })
+  @IsNotEmpty({ message: 'Confirm password is required.' })
   confirmPassword!: string;
 }

@@ -5,11 +5,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
-import bcrypt from 'bcrypt';
 import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
+import { PasswordService } from '../common/services/password.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto';
@@ -28,14 +27,10 @@ const serviceSelect = {
 
 @Injectable()
 export class BusinessesService {
-  private readonly saltRounds: number;
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
-  ) {
-    this.saltRounds = this.configService.get<number>('SALT_ROUNDS')!;
-  }
+    private readonly passwordService: PasswordService,
+  ) {}
 
   async getProfile(id: string, actorId: string) {
     await this.assertOwnBusiness(id, actorId);
@@ -69,7 +64,7 @@ export class BusinessesService {
         where: { id: actorId },
         select: { passwordHash: true },
       });
-      const isMatch = await bcrypt.compare(
+      const isMatch = await this.passwordService.compare(
         dto.currentPassword!,
         user.passwordHash,
       );
@@ -83,7 +78,7 @@ export class BusinessesService {
 
     const passwordHash =
       dto.password !== undefined
-        ? await bcrypt.hash(dto.password, this.saltRounds)
+        ? await this.passwordService.hash(dto.password)
         : undefined;
 
     try {

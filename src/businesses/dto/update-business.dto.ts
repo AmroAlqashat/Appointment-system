@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { trim } from '../../common/helper/trim';
 import { BusinessCategory } from '@prisma/client';
 import {
   IsEmail,
@@ -15,9 +16,6 @@ import {
 } from 'class-validator';
 import { PasswordsMatch } from '../../common/dto/password.dto';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
-
 // ValidateIf instead of IsOptional so null is rejected (422) instead of reaching Prisma (500).
 export class UpdateBusinessDto {
   @ValidateIf((_, value) => value !== undefined)
@@ -27,6 +25,7 @@ export class UpdateBusinessDto {
   @MinLength(2, {
     message: 'Owner first name must be at least 2 characters long.',
   })
+  @IsNotEmpty({ message: 'Owner first name is required.' })
   ownerFirstName?: string;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -36,6 +35,7 @@ export class UpdateBusinessDto {
   @MinLength(2, {
     message: 'Owner last name must be at least 2 characters long.',
   })
+  @IsNotEmpty({ message: 'Owner last name is required.' })
   ownerLastName?: string;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -45,10 +45,12 @@ export class UpdateBusinessDto {
   @MinLength(2, {
     message: 'Business name must be at least 2 characters long.',
   })
+  @IsNotEmpty({ message: 'Business name is required.' })
   businessName?: string;
 
   @ValidateIf((_, value) => value !== undefined)
   @IsEnum(BusinessCategory, { message: 'Business category is not valid.' })
+  @IsNotEmpty({ message: 'Business category is required.' })
   businessCategory?: BusinessCategory;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -56,6 +58,7 @@ export class UpdateBusinessDto {
   @IsString({ message: 'Address must be a valid string.' })
   @MaxLength(200, { message: 'Address cannot exceed 200 characters.' })
   @MinLength(5, { message: 'Address must be at least 5 characters long.' })
+  @IsNotEmpty({ message: 'Address is required.' })
   address?: string;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -65,6 +68,7 @@ export class UpdateBusinessDto {
   @MinLength(10, {
     message: 'Description must be at least 10 characters long.',
   })
+  @IsNotEmpty({ message: 'Description is required.' })
   description?: string;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -72,6 +76,7 @@ export class UpdateBusinessDto {
   @IsPhoneNumber(undefined, {
     message: 'Phone must be in international format, e.g. +962791234567.',
   })
+  @IsNotEmpty({ message: 'Phone is required.' })
   phone?: string;
 
   // Nullable column, so null is allowed here and clears it.
@@ -86,6 +91,7 @@ export class UpdateBusinessDto {
   @ValidateIf((_, value) => value !== undefined)
   @Transform(trim)
   @IsEmail({}, { message: 'Email must be a valid email address.' })
+  @IsNotEmpty({ message: 'Email is required.' })
   email?: string;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -97,11 +103,13 @@ export class UpdateBusinessDto {
     },
   )
   @MaxLength(128, { message: 'Password cannot exceed 128 characters.' })
+  @IsNotEmpty({ message: 'Password is required.' })
   password?: string;
 
   @ValidateIf((dto: UpdateBusinessDto) => dto.password !== undefined)
   @IsString({ message: 'Confirm password must be a valid string.' })
   @Validate(PasswordsMatch, { message: 'Passwords do not match.' })
+  @IsNotEmpty({ message: 'Confirm password is required.' })
   confirmPassword?: string;
 
   // Required only when changing email or password.

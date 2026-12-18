@@ -5,13 +5,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
-import bcrypt from 'bcrypt';
 import { addDays, addMinutes } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import { APP_TIMEZONE } from '../common/constants/timezone';
+import { APP_TIMEZONE } from '../common/constants/time';
+import { PasswordService } from '../common/services/password.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -24,14 +23,10 @@ const BOOKING_MAX_DAYS_AHEAD = 60;
 
 @Injectable()
 export class CustomersService {
-  private readonly saltRounds: number;
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
-  ) {
-    this.saltRounds = this.configService.get<number>('SALT_ROUNDS')!;
-  }
+    private readonly passwordService: PasswordService,
+  ) {}
 
   async getCustomer(id: string, actorId: string) {
     await this.assertOwnCustomer(id, actorId);
@@ -66,7 +61,7 @@ export class CustomersService {
         where: { id: actorId },
         select: { passwordHash: true },
       });
-      const isMatch = await bcrypt.compare(
+      const isMatch = await this.passwordService.compare(
         dto.currentPassword!,
         user.passwordHash,
       );
@@ -80,7 +75,7 @@ export class CustomersService {
 
     const passwordHash =
       dto.password !== undefined
-        ? await bcrypt.hash(dto.password, this.saltRounds)
+        ? await this.passwordService.hash(dto.password)
         : undefined;
 
     try {
@@ -280,6 +275,24 @@ export class CustomersService {
             throw new ConflictException('This time is no longer available');
           }
 
+          const endsAt = addMinutes(startsAt, service.durationMinutes);
+          const overlapping = await tx.appointments.findFirst({
+            where: {
+              customerId: id,
+              status: {
+                in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
+              },
+              startsAt: { lt: endsAt },
+              endsAt: { gt: startsAt },
+            },
+            select: { id: true },
+          });
+          if (overlapping) {
+            throw new ConflictException(
+              'You already have an appointment at this time',
+            );
+          }
+
           return tx.appointments.create({
             data: {
               customerId: id,
@@ -287,7 +300,7 @@ export class CustomersService {
               serviceId: dto.serviceId,
               price: service.price,
               startsAt,
-              endsAt: addMinutes(startsAt, service.durationMinutes),
+              endsAt,
             },
             select: {
               id: true,

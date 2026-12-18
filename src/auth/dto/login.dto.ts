@@ -1,23 +1,15 @@
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { trim } from '../../common/helper/trim';
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class LoginDto {
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsEmail()
-  @IsNotEmpty()
+  @Transform(trim)
+  @IsEmail({}, { message: 'Email must be a valid email address.' })
+  @IsNotEmpty({ message: 'Email is required.' })
   email!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(8)
-  @MaxLength(128)
+  @IsString({ message: 'Password must be a valid string.' })
+  @MaxLength(128, { message: 'Password cannot exceed 128 characters.' })
+  @IsNotEmpty({ message: 'Password is required.' })
   password!: string;
 }

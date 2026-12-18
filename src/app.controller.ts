@@ -9,6 +9,6 @@ export class AppController {
   @Public()
   @Get()
   root() {
-    return { message: "Welcome" };
+    return { message: 'Welcome' };
   }
 }

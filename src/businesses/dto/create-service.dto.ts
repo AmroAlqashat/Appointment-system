@@ -1,6 +1,8 @@
 import { Transform } from 'class-transformer';
+import { trim } from '../../common/helper/trim';
 import {
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -10,14 +12,12 @@ import {
   MinLength,
 } from 'class-validator';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
-
 export class CreateServiceDto {
   @Transform(trim)
   @IsString({ message: 'Name must be a valid string.' })
   @MaxLength(200, { message: 'Name cannot exceed 200 characters.' })
   @MinLength(2, { message: 'Name must be at least 2 characters long.' })
+  @IsNotEmpty({ message: 'Name is required.' })
   name!: string;
 
   @IsOptional()
@@ -29,6 +29,7 @@ export class CreateServiceDto {
   @IsInt({ message: 'Duration must be a whole number of minutes.' })
   @Min(5, { message: 'Duration must be at least 5 minutes.' })
   @Max(480, { message: 'Duration cannot exceed 480 minutes.' })
+  @IsNotEmpty({ message: 'Duration is required.' })
   durationMinutes!: number;
 
   @IsNumber(
@@ -37,5 +38,6 @@ export class CreateServiceDto {
   )
   @Min(0, { message: 'Price cannot be negative.' })
   @Max(99999999.99, { message: 'Price is too large.' })
+  @IsNotEmpty({ message: 'Price is required.' })
   price!: number;
 }

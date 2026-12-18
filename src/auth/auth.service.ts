@@ -8,9 +8,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
-import bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { buildWeeklyAvailability } from '../common/helper/build-weekly-availabilty';
+import { PasswordService } from '../common/services/password.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessSignupDto } from './dto/business-signup.dto';
 import { CustomerSignupDto } from './dto/customer-signup.dto';
@@ -18,22 +18,19 @@ import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
-  private readonly saltRounds: number;
-
   constructor(
     private configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-  ) {
-    this.saltRounds = this.configService.get<number>('SALT_ROUNDS')!; // Used ! because we impelemented Joi in app.module
-  }
+    private readonly passwordService: PasswordService,
+  ) {}
 
   async createCustomer(customerSignupDto: CustomerSignupDto) {
     const { firstName, lastName, email, phone, password } = customerSignupDto;
     const lowerEmail = email.trim().toLowerCase();
 
     try {
-      const hashedPassword = await bcrypt.hash(password, this.saltRounds);
+      const hashedPassword = await this.passwordService.hash(password);
 
       const user = await this.prisma.users.create({
         data: {
@@ -98,7 +95,7 @@ export class AuthService {
     }
 
     try {
-      const hashedPassword = await bcrypt.hash(password, this.saltRounds);
+      const hashedPassword = await this.passwordService.hash(password);
 
       const result = await this.prisma.$transaction(async (tx) => {
         const user = await tx.users.create({
@@ -176,13 +173,38 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    const isMatch = await this.passwordService.compare(
+      password,
+      user.passwordHash,
+    );
 
     if (!isMatch) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
     return this.issueTokens(user.id);
+  }
+
+  async me(userId: string) {
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        customer: { select: { id: true } },
+        business: { select: { id: true } },
+      },
+    });
+    if (!user) throw new UnauthorizedException('Please log in first');
+
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      customerId: user.customer?.id ?? null,
+      businessId: user.business?.id ?? null,
+    };
   }
 
   async refresh(refreshToken: string | undefined) {

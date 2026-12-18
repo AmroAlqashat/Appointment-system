@@ -3,9 +3,8 @@ import {
   Controller,
   Delete,
   Get,
-  NotFoundException,
+  HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -13,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { RequiredRoles } from '../auth/decorators/required-roles.decorator';
+import { parseUuid } from '../common/pipes/parse-uuid.pipe';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { BusinessesService } from './businesses.service';
@@ -28,12 +28,7 @@ export class BusinessesController {
 
   @Get(':id/profile')
   async getProfile(
-    @Param(
-      'id',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Business not found'),
-      }),
-    )
+    @Param('id', parseUuid('Business not found'))
     id: string,
     @CurrentUser() user: { id: string },
   ) {
@@ -42,12 +37,7 @@ export class BusinessesController {
 
   @Patch(':id/profile')
   async updateProfile(
-    @Param(
-      'id',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Business not found'),
-      }),
-    )
+    @Param('id', parseUuid('Business not found'))
     id: string,
     @Body() dto: UpdateBusinessDto,
     @CurrentUser() user: { id: string },
@@ -70,12 +60,7 @@ export class BusinessesController {
 
   @Patch('services/:serviceId')
   async updateService(
-    @Param(
-      'serviceId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Service not found'),
-      }),
-    )
+    @Param('serviceId', parseUuid('Service not found'))
     serviceId: string,
     @Body() dto: UpdateServiceDto,
     @CurrentUser() user: { id: string },
@@ -106,12 +91,7 @@ export class BusinessesController {
 
   @Patch('appointments/:appointmentId/confirm')
   async confirmAppointment(
-    @Param(
-      'appointmentId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Appointment not found'),
-      }),
-    )
+    @Param('appointmentId', parseUuid('Appointment not found'))
     appointmentId: string,
     @CurrentUser() user: { id: string },
   ) {
@@ -120,12 +100,7 @@ export class BusinessesController {
 
   @Patch('appointments/:appointmentId/complete')
   async completeAppointment(
-    @Param(
-      'appointmentId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Appointment not found'),
-      }),
-    )
+    @Param('appointmentId', parseUuid('Appointment not found'))
     appointmentId: string,
     @CurrentUser() user: { id: string },
   ) {
@@ -133,13 +108,9 @@ export class BusinessesController {
   }
 
   @Delete('appointments/:appointmentId')
+  @HttpCode(204)
   async rejectAppointment(
-    @Param(
-      'appointmentId',
-      new ParseUUIDPipe({
-        exceptionFactory: () => new NotFoundException('Appointment not found'),
-      }),
-    )
+    @Param('appointmentId', parseUuid('Appointment not found'))
     appointmentId: string,
     @CurrentUser() user: { id: string },
   ) {
