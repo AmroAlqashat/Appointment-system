@@ -1,118 +1,109 @@
-# Slotly — Appointment Booking System
+# Slotly
 
-A full-stack appointment booking platform where **customers** discover local businesses and book time slots, and **businesses** manage their availability and incoming appointments.
+Slotly is an appointment booking app.
 
-Built as a portfolio project with **NestJS**, **Next.js**, **Prisma**, and **PostgreSQL**.
+**Businesses** sign up, list their services with a duration and price, set their weekly working hours, and manage the appointments customers book with them: confirm, complete, or reject.
 
-> 🚧 Work in progress. See the [roadmap](#roadmap) for current status.
+**Customers** sign up, browse and search businesses, pick a service and a free time slot, and book it. They can see their upcoming and past appointments and cancel the ones that haven't happened yet.
 
-## Tech Stack
+Free slots are calculated from the business's working hours and existing bookings, so a time can never be booked twice.
 
-| Layer    | Technology                                        |
-| -------- | ------------------------------------------------- |
-| Backend  | NestJS 11, TypeScript, class-validator, Joi       |
-| Database | PostgreSQL, Prisma ORM                            |
-| Auth     | bcrypt password hashing, JWT (in progress)        |
-| Frontend | Next.js 16 (App Router), React 19, TypeScript     |
+## Tech
 
-## Features
+- **Backend:** NestJS, Prisma, PostgreSQL
+- **Frontend:** Next.js, React
+- **Auth:** JWT access and refresh tokens in httpOnly cookies, with customer and business roles
 
-- **Two account types**: customers and businesses, each with its own signup/login flow
-- **Secure credentials**: bcrypt-hashed passwords, normalized emails, strong-password validation
-- **Business onboarding**: signup creates the business and its weekly availability in a single database transaction
-- **Request validation**: DTOs with class-validator; unknown fields are stripped
-- **Config validation**: environment variables validated at startup with Joi
+## Database
 
-## Project Structure
+```mermaid
+flowchart LR
+  Users["<b>Users</b><hr/>id<br/>email<br/>passwordHash<br/>role<br/>refreshTokenHash"]
+  Customers["<b>Customers</b><hr/>id<br/>userId<br/>firstName<br/>lastName<br/>phone"]
+  Businesses["<b>Businesses</b><hr/>id<br/>userId<br/>ownerFirstName<br/>ownerLastName<br/>businessName<br/>businessCategory<br/>description<br/>address<br/>phone<br/>secondaryPhone"]
+  Services["<b>Services</b><hr/>id<br/>businessId<br/>name<br/>description<br/>durationMinutes<br/>price<br/>isActive"]
+  Availabilities["<b>Availabilities</b><hr/>id<br/>businessId<br/>dayOfWeek<br/>startTime<br/>endTime"]
+  Appointments["<b>Appointments</b><hr/>id<br/>customerId<br/>businessId<br/>serviceId<br/>price<br/>startsAt<br/>endsAt<br/>status"]
 
-```
-appointment-system/
-├── src/                  # NestJS API
-│   ├── auth/             # signup & login (customer + business)
-│   ├── business/         # business module
-│   ├── customer/         # customer module
-│   ├── prisma/           # PrismaService (DB client)
-│   └── common/           # shared helpers
-├── prisma/
-│   ├── schema.prisma     # data model
-│   └── migrations/
-└── client/               # Next.js frontend
+  Users -- "1 : 1" --> Customers
+  Users -- "1 : 1" --> Businesses
+  Customers -- "1 : N" --> Appointments
+  Businesses -- "1 : N" --> Appointments
+  Businesses -- "1 : N" --> Services
+  Businesses -- "1 : N" --> Availabilities
+  Services -- "1 : N" --> Appointments
 ```
 
-## Data Model
+## API
 
-```
-Customer 1───* Appointment *───1 Business 1───* Availability
-```
+Everything except the landing route and the auth routes needs a logged-in user with the right role.
 
-- **Customer**: name, email, password
-- **Business**: owner, name, category, description, address, rating
-- **Availability**: opening/closing time per day of week
-- **Appointment**: date, start/end time, status (`PENDING` · `CONFIRMED` · `CANCELLED` · `COMPLETED`)
+**Auth**
 
-## Getting Started
+| Method | Endpoint                | Description                                  |
+| ------ | ----------------------- | -------------------------------------------- |
+| POST   | `/auth/signup/customer` | Create a customer account                    |
+| POST   | `/auth/signup/business` | Create a business account with working hours |
+| POST   | `/auth/login`           | Log in and set the auth cookies              |
+| POST   | `/auth/refresh`         | Get new tokens using the refresh token       |
+| POST   | `/auth/logout`          | Log out and clear the auth cookies           |
+| GET    | `/auth/me`              | Get the logged-in user, their role, and id   |
 
-### Prerequisites
+**Customers**
 
-- Node.js 20+
-- PostgreSQL 14+
+| Method | Endpoint                                     | Description                                 |
+| ------ | -------------------------------------------- | ------------------------------------------- |
+| GET    | `/customers/:id`                             | View profile                                |
+| PATCH  | `/customers/:id`                             | Edit profile, email, or password            |
+| GET    | `/customers/:id/appointments?tab=`           | Upcoming or past appointments               |
+| POST   | `/customers/:id/appointments`                | Book an appointment                         |
+| DELETE | `/customers/:id/appointments/:appointmentId` | Cancel an appointment                       |
+| GET    | `/customers/businesses?search=&category=`    | Search businesses                           |
+| GET    | `/customers/businesses/:businessId`          | View a business with its services and hours |
+| GET    | `/customers/businesses/:businessId/slots`    | Free time slots for a service on a date     |
 
-### 1. Backend
+**Businesses**
 
-```bash
-npm install
-```
+| Method | Endpoint                                           | Description                        |
+| ------ | -------------------------------------------------- | ---------------------------------- |
+| GET    | `/businesses/:id/profile`                          | View profile                       |
+| PATCH  | `/businesses/:id/profile`                          | Edit profile, email, or password   |
+| GET    | `/businesses/services`                             | List services                      |
+| POST   | `/businesses/services`                             | Add a service                      |
+| PATCH  | `/businesses/services/:serviceId`                  | Edit or deactivate a service       |
+| GET    | `/businesses/availability`                         | View working hours                 |
+| PUT    | `/businesses/availability`                         | Replace working hours for the week |
+| GET    | `/businesses/appointments?tab=`                    | Upcoming or past appointments      |
+| PATCH  | `/businesses/appointments/:appointmentId/confirm`  | Confirm a pending appointment      |
+| PATCH  | `/businesses/appointments/:appointmentId/complete` | Complete a confirmed appointment   |
+| DELETE | `/businesses/appointments/:appointmentId`          | Reject a pending appointment       |
+
+## Running it locally
+
+You need Node.js 20+ and PostgreSQL.
+
+**Backend** (http://localhost:3000)
 
 Create a `.env` file in the project root:
 
 ```env
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/slotly"
-JWT_SECRET="change-me"
-SALT_ROUNDS=12
+JWT_SECRET="your-secret"
+CLIENT_URL="http://localhost:4000"
 ```
 
-Run migrations and start the API (http://localhost:3000):
+Then:
 
 ```bash
-npx prisma migrate dev
+npm install
+npx prisma migrate deploy
 npm run start:dev
 ```
 
-### 2. Frontend
+**Frontend** (http://localhost:4000)
 
 ```bash
 cd client
 npm install
-npm run dev    # http://localhost:3001
+npm run dev
 ```
-
-## API Endpoints
-
-| Method | Endpoint                | Description                 |
-| ------ | ----------------------- | --------------------------- |
-| POST   | `/auth/signup/customer` | Register a customer         |
-| POST   | `/auth/signup/business` | Register a business + hours |
-| POST   | `/auth/login/customer`  | Customer login              |
-| POST   | `/auth/login/business`  | Business login              |
-
-## Roadmap
-
-- [x] Data model & migrations
-- [x] Customer & business signup
-- [x] Credential verification on login
-- [ ] JWT auth with role-based guards
-- [ ] Services (duration, price) per business
-- [ ] Available-slot calculation & conflict-safe booking
-- [ ] Business search & filtering
-- [ ] Customer appointments (upcoming / past) & business dashboard
-- [ ] Next.js frontend
-- [ ] Swagger docs, Docker Compose, tests, deployment
-
-## Scripts
-
-| Command             | Description               |
-| ------------------- | ------------------------- |
-| `npm run start:dev` | Start API in watch mode   |
-| `npm run build`     | Compile the API           |
-| `npm run test`      | Run unit tests            |
-| `npm run lint`      | Lint and auto-fix         |
