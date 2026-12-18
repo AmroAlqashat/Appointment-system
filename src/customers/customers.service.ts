@@ -6,12 +6,21 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AppointmentStatus } from '@prisma/client';
+import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import bcrypt from 'bcrypt';
+import { addDays, addMinutes } from 'date-fns';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
+import { APP_TIMEZONE } from '../common/constants/timezone';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
+import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { GetSlotsDto } from './dto/get-slots.dto';
+import { SearchBusinessesDto } from './dto/search-businesses.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+
+const BUSINESSES_PAGE_SIZE = 12;
+const BOOKING_MAX_DAYS_AHEAD = 60;
 
 @Injectable()
 export class CustomersService {
@@ -156,6 +165,217 @@ export class CustomersService {
     await this.prisma.appointments.delete({ where: { id: appointmentId } });
 
     return { message: 'Appointment cancelled successfully' };
+  }
+
+  async searchBusinesses(searchDto: SearchBusinessesDto) {
+    const page = searchDto.page ?? 1;
+    const where: Prisma.BusinessesWhereInput = {
+      businessCategory: searchDto.category,
+      businessName: searchDto.search
+        ? { contains: searchDto.search, mode: 'insensitive' }
+        : undefined,
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.businesses.findMany({
+        where,
+        select: {
+          id: true,
+          businessName: true,
+          businessCategory: true,
+          description: true,
+          address: true,
+        },
+        orderBy: { businessName: 'asc' },
+        skip: (page - 1) * BUSINESSES_PAGE_SIZE,
+        take: BUSINESSES_PAGE_SIZE,
+      }),
+      this.prisma.businesses.count({ where }),
+    ]);
+
+    return {
+      items,
+      page,
+      totalPages: Math.ceil(total / BUSINESSES_PAGE_SIZE),
+    };
+  }
+
+  async getBusiness(businessId: string) {
+    const business = await this.prisma.businesses.findUnique({
+      where: { id: businessId },
+      select: {
+        id: true,
+        businessName: true,
+        businessCategory: true,
+        description: true,
+        address: true,
+        phone: true,
+        secondaryPhone: true,
+        services: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            durationMinutes: true,
+            price: true,
+          },
+          orderBy: { name: 'asc' },
+        },
+        availability: {
+          select: { dayOfWeek: true, startTime: true, endTime: true },
+          orderBy: { dayOfWeek: 'asc' },
+        },
+      },
+    });
+    if (!business) throw new NotFoundException('Business not found');
+
+    return business;
+  }
+
+  async getSlots(businessId: string, slotsDto: GetSlotsDto) {
+    const service = await this.prisma.services.findFirst({
+      where: { id: slotsDto.serviceId, businessId, isActive: true },
+      select: { durationMinutes: true },
+    });
+    if (!service) throw new NotFoundException('Service not found');
+
+    return this.getFreeSlots(
+      this.prisma,
+      businessId,
+      service.durationMinutes,
+      slotsDto.date,
+      'date',
+    );
+  }
+
+  async bookAppointment(
+    id: string,
+    actorId: string,
+    dto: CreateAppointmentDto,
+  ) {
+    await this.assertOwnCustomer(id, actorId);
+
+    const service = await this.prisma.services.findFirst({
+      where: { id: dto.serviceId, isActive: true },
+      select: { businessId: true, durationMinutes: true, price: true },
+    });
+    if (!service) throw new NotFoundException('Service not found');
+
+    const startsAt = new Date(dto.startsAt);
+    const date = formatInTimeZone(startsAt, APP_TIMEZONE, 'yyyy-MM-dd');
+
+    try {
+      // Serializable so two customers can't book the same slot at the same moment.
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const slots = await this.getFreeSlots(
+            tx,
+            service.businessId,
+            service.durationMinutes,
+            date,
+            'startsAt',
+          );
+          if (!slots.some((slot) => slot.getTime() === startsAt.getTime())) {
+            throw new ConflictException('This time is no longer available');
+          }
+
+          return tx.appointments.create({
+            data: {
+              customerId: id,
+              businessId: service.businessId,
+              serviceId: dto.serviceId,
+              price: service.price,
+              startsAt,
+              endsAt: addMinutes(startsAt, service.durationMinutes),
+            },
+            select: {
+              id: true,
+              startsAt: true,
+              endsAt: true,
+              price: true,
+              status: true,
+              service: {
+                select: { id: true, name: true, durationMinutes: true },
+              },
+              business: {
+                select: { id: true, businessName: true, address: true },
+              },
+            },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException('This time is no longer available');
+      }
+      throw error;
+    }
+  }
+
+  private async getFreeSlots(
+    db: Prisma.TransactionClient,
+    businessId: string,
+    durationMinutes: number,
+    date: string,
+    errorField: 'date' | 'startsAt',
+  ) {
+    // Dates are compared as Amman calendar days ("YYYY-MM-DD" strings).
+    const today = formatInTimeZone(new Date(), APP_TIMEZONE, 'yyyy-MM-dd');
+    const lastDay = addDays(
+      new Date(`${today}T00:00:00Z`),
+      BOOKING_MAX_DAYS_AHEAD,
+    )
+      .toISOString()
+      .slice(0, 10);
+    if (date < today || date > lastDay) {
+      throw new UnprocessableEntityException({
+        message: 'Validation failed',
+        errors: {
+          [errorField]: `Date must be between today and ${BOOKING_MAX_DAYS_AHEAD} days ahead.`,
+        },
+      });
+    }
+
+    const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const hours = await db.availabilities.findUnique({
+      where: { businessId_dayOfWeek: { businessId, dayOfWeek } },
+      select: { startTime: true, endTime: true },
+    });
+    if (!hours) return [];
+
+    const opensAt = fromZonedTime(`${date}T${hours.startTime}`, APP_TIMEZONE);
+    const closesAt = fromZonedTime(`${date}T${hours.endTime}`, APP_TIMEZONE);
+
+    const booked = await db.appointments.findMany({
+      where: {
+        businessId,
+        status: {
+          in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
+        },
+        startsAt: { lt: closesAt },
+        endsAt: { gt: opensAt },
+      },
+      select: { startsAt: true, endsAt: true },
+    });
+
+    const now = new Date();
+    const slots: Date[] = [];
+    for (
+      let start = opensAt;
+      addMinutes(start, durationMinutes) <= closesAt;
+      start = addMinutes(start, durationMinutes)
+    ) {
+      const end = addMinutes(start, durationMinutes);
+      const isTaken = booked.some((a) => a.startsAt < end && a.endsAt > start);
+      if (start > now && !isTaken) slots.push(start);
+    }
+
+    return slots;
   }
 
   private async assertOwnCustomer(id: string, actorId: string) {

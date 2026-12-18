@@ -30,6 +30,8 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "cookie-parser": "^1.4.7",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
     "joi": "^18.2.3",
     "prisma": "^6.19.3",
     "reflect-metadata": "^0.2.2",
