@@ -6,8 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { UserRole } from '@prisma/client';
-import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { UserRole, Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { buildWeeklyAvailability } from '../common/helper/build-weekly-availabilty';
 import { PasswordService } from '../common/services/password.service';
@@ -58,7 +57,7 @@ export class AuthService {
       return { user, message: 'Customer created successfully' };
     } catch (error) {
       if (
-        error instanceof PrismaClientKnownRequestError &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         const target = error.meta?.target as string[] | undefined;
@@ -151,7 +150,7 @@ export class AuthService {
       return result;
     } catch (error) {
       if (
-        error instanceof PrismaClientKnownRequestError &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         throw new ConflictException('Email already in use');

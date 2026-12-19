@@ -1,4 +1,4 @@
-import { BusinessCategory } from '@prisma/client';
+import { BusinessCategory } from '../../generated/prisma/client';
 
 export const businessCategoryLabels: Record<BusinessCategory, string> = {
   HAIR_AND_BEAUTY: 'Hair & Beauty',

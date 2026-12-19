@@ -5,8 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AppointmentStatus } from '@prisma/client';
-import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { AppointmentStatus, Prisma } from '../generated/prisma/client';
 import { FilterAppointmentsDto } from '../common/dto/filter-appointments.dto';
 import { PasswordService } from '../common/services/password.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -103,7 +102,7 @@ export class BusinessesService {
       ]);
     } catch (error) {
       if (
-        error instanceof PrismaClientKnownRequestError &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         throw new ConflictException('Email already in use');
@@ -275,7 +274,7 @@ export class BusinessesService {
 
   private handleServiceNameConflict(error: unknown): never {
     if (
-      error instanceof PrismaClientKnownRequestError &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
       throw new ConflictException('A service with this name already exists');

@@ -7,7 +7,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { CustomerSignupDto } from './dto/customer-signup.dto';

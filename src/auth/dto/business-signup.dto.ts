@@ -11,7 +11,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { BusinessCategory } from '@prisma/client';
+import { BusinessCategory } from '../../generated/prisma/client';
 import { PasswordDto } from '../../common/dto/password.dto';
 import { TIME_REGEX } from '../../common/constants/time';
 

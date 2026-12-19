@@ -10,7 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../generated/prisma/client';
 import { RequiredRoles } from '../auth/decorators/required-roles.decorator';
 import { parseUuid } from '../common/pipes/parse-uuid.pipe';
 import { CurrentUser } from '../common/decorators/current-user.decorator';

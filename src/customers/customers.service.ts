@@ -5,8 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AppointmentStatus, Prisma } from '@prisma/client';
-import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { AppointmentStatus, Prisma } from '../generated/prisma/client';
 import { addDays, addMinutes } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { APP_TIMEZONE } from '../common/constants/time';
@@ -98,7 +97,7 @@ export class CustomersService {
       ]);
     } catch (error) {
       if (
-        error instanceof PrismaClientKnownRequestError &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
         const target = error.meta?.target as string[] | undefined;
@@ -321,7 +320,7 @@ export class CustomersService {
       );
     } catch (error) {
       if (
-        error instanceof PrismaClientKnownRequestError &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2034'
       ) {
         throw new ConflictException('This time is no longer available');

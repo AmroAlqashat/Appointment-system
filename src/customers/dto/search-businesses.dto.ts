@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { trim } from '../../common/helper/trim';
-import { BusinessCategory } from '@prisma/client';
+import { BusinessCategory } from '../../generated/prisma/client';
 import {
   IsEnum,
   IsInt,
